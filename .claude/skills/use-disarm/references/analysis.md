@@ -91,7 +91,7 @@ Matcher files are pipe-delimited text. Keep their license/header comments. Avoid
 
 The analyzer refuses a matcher file without its required license marker. Preserve the complete header from a matcher shipped with the same `disarm` release. This is a compatibility requirement as well as attribution: a February 2026 binary rejects the older October 2025 sample header before loading rules, while the October binary accepts it. Do not silently rewrite a user's license block merely to bypass this check.
 
-If creating a new matcher file specifically for the February 2026 build, copy its full distributed header. A minimal smoke-test file was accepted when it contained these required marker lines before any rules:
+If creating a new matcher file specifically for the February 2026 build, copy its full distributed header. The December 17, 2026 build rejects the minimal header below with "Please leave the matchers file LICENSE intact (copy from provided, start editing past comments)", so for that build copy the header from the matcher file distributed with it. A minimal smoke-test file was accepted by the February 2026 build when it contained these required marker lines before any rules:
 
 ```text
 # FREE TO USE (AISE

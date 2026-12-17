@@ -27,7 +27,14 @@ disarm 1f 20 03 d5
 disarm -v 0xd965a31a
 ```
 
-Plain mode prints the decoded instruction. `-v` also interprets the value as signed/unsigned decimal, binary, byte-swapped big endian, float, ASCII, and a string. Feature-specific instructions may be annotated, such as `FEAT_MTE`.
+Plain mode prints the decoded instruction. `-v` also interprets the value as signed/unsigned decimal, binary, byte-swapped big endian, float, ASCII, and a string. Feature-specific instructions may be annotated, such as `FEAT_MTE` or `FEAT_CSSC`.
+
+```bash
+disarm opcodes
+disarm msrs
+```
+
+These list the mnemonics and the system registers the installed build knows. A word that prints `(Not yet)`, or that belongs to a class [decoding.md](decoding.md) lists as wrong, needs a second disassembler.
 
 ### Select a universal Mach-O slice
 
@@ -127,6 +134,20 @@ ARCH=<slice> disarm -e arch <fat-binary>
 
 `-e` creates an output file, commonly under `/tmp` or the current directory depending on operation/build. Read the `Extracted to ...` diagnostic and report the path. Do not assume fixups were applied; current builds may explicitly say they were not.
 
+### Split a fileset kernelcache
+
+```bash
+# Run inside an isolated VM/container with a private filesystem root and /tmp.
+disarm -e filesets <MH_FILESET-kernelcache>
+```
+
+The December 17, 2026 build added this. It writes into the fixed directory `/tmp/extracted`, whatever the working directory:
+- `kernel.rebuilt`, the kernel as a standalone arm64e Mach-O;
+- one `<BundleName>.kext` Mach-O bundle per kext;
+- `fileset.<start>-<end>`.
+
+For an iOS kernelcache with 301 entries, that came to 300 files and 281 MB. Like `-P`, it gives no choice of destination, so apply the isolation rule under [Patching](#patching). Before running it, check that `/tmp/extracted` does not exist, and report the path afterwards.
+
 ## Searching, references, and gadgets
 
 ### Find strings or bytes
@@ -197,7 +218,7 @@ disarm -c <file>
 - `-v`: add detail; some operations accept `-vv`.
 - `-n`: suppress NOP instructions.
 - `-nn`: also suppress `DCD 0x0`.
-- `-opcodes`: explicitly include encoded opcodes with disassembly.
+- `-opcodes`: include encoded opcodes with disassembly. Current builds print them by default. The December 17, 2026 help no longer lists the flag, which is accepted and changes nothing. Use `NOOP=1` to omit them.
 - `-c`: emit ANSI color; use only for interactive viewing.
 
 ## Symbols and signatures
@@ -234,7 +255,7 @@ For stable bindiff text, combine `NOOP=1` and/or `NOPC=1`. Do not combine `JCOLO
 disarm '-P@0x<file-offset>=\xNN\xNN...' <file>
 ```
 
-In the February 2026 build, `-P` leaves the input unchanged and writes the reconstructed file to the fixed path `/tmp/out`. It opens that path with truncation and exposes neither a configurable destination nor an atomic no-clobber mode. A host-side existence/symlink check cannot make this safe: another process can create or replace the path between the check and `disarm` opening it.
+In the February 2026 build, `-P` leaves the input unchanged and writes the reconstructed file to the fixed path `/tmp/out`. It opens that path with truncation and exposes neither a configurable destination nor an atomic no-clobber mode. The December 17, 2026 build's help still documents `-P` without an output path; treat it the same way. A host-side existence/symlink check cannot make this safe: another process can create or replace the path between the check and `disarm` opening it.
 
 Never invoke this build's `-P` on a shared host. Run it only inside an isolated VM, container, or mount namespace whose filesystem root and `/tmp` are private and not bind-mounted from the host. If that is unavailable, use another patching tool that supports an explicit output path and atomic creation (`O_EXCL`/no-clobber behavior).
 

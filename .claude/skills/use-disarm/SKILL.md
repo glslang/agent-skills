@@ -22,7 +22,8 @@ Use `disarm` as a format-aware binary inspector, ARM64 disassembler, dumper, sea
 ## Prepare
 
 1. Resolve the executable with `command -v disarm`. If it is absent, use the path supplied by the user or ask where it is installed; do not download a replacement implicitly.
-2. Run `disarm -h` once when syntax or build behavior matters. Nightly builds differ, and the long help reports the compile date and known decoder gaps.
+   - On macOS a freshly downloaded build is ad-hoc signed and carries `com.apple.quarantine`, so Gatekeeper kills it at launch: exit status 137 and no output. Confirm with `xattr -l <path>`. Clearing the attribute is the user's decision, so tell them rather than doing it.
+2. Run `disarm -h` once when syntax or build behavior matters. Nightly builds differ. The help reports the compile date; record it in results. Its known-issues list is short and incomplete. Check [references/decoding.md](references/decoding.md) for the measured gaps.
 3. Inspect the target with `file <binary>`, then start with:
 
    ```bash
@@ -36,6 +37,7 @@ Use `disarm` as a format-aware binary inspector, ARM64 disassembler, dumper, sea
 ## Route the task
 
 - Read [references/cli.md](references/cli.md) for instruction lookup, metadata, regions, address/offset conversion, dumps, extraction, searches, references, gadgets, disassembly, symbols, signatures, formatting, shared caches, or patching.
+- Read [references/decoding.md](references/decoding.md) before trusting a decode of floating point, SIMD, a recent Arm extension or a signed immediate, or when output shows `(Not yet)`.
 - Read [references/analysis.md](references/analysis.md) before creating/editing companions, running `--analyze`, supplying `JMATCHERS`, or writing argument, region, fixed-address, or opcode matcher rules.
 - Use `improve-xnu-matchers` in addition to this skill when the task is specifically to mine XNU source and append verified matcher candidates.
 
@@ -54,8 +56,12 @@ Use `disarm` as a format-aware binary inspector, ARM64 disassembler, dumper, sea
 ## Preserve evidence and files
 
 - Treat target binaries as read-only by default. Parsing or disassembling a binary does not execute it.
-- Recognize side effects: `-e` writes an extracted file; `--companion` and `--analyze` create a companion in the target directory or current directory; the current `-P` implementation creates/truncates `/tmp/out` without an atomic no-clobber option.
-- Invoke `-P` only inside an isolated environment whose filesystem root and `/tmp` are private and not host-mounted. A host-side existence or symlink check is race-prone and is not a safety guarantee. If isolation is unavailable, use another patcher with an explicit atomic/no-clobber destination. Verify the exact preimage/postimage bytes before exporting the result, and expect Mach-O code signatures to become invalid.
+- Recognize side effects:
+  - `-e` writes an extracted file;
+  - `-e filesets` writes one file per fileset entry into the fixed directory `/tmp/extracted`, whatever the working directory. For an iOS kernelcache that is about 300 files and 280 MB;
+  - `--companion` and `--analyze` create a companion in the target directory or current directory;
+  - the current `-P` implementation creates/truncates `/tmp/out` without an atomic no-clobber option.
+- Invoke `-P` and `-e filesets` only inside an isolated environment whose filesystem root and `/tmp` are private and not host-mounted. A host-side existence or symlink check is race-prone and is not a safety guarantee. If isolation is unavailable, use another patcher with an explicit atomic/no-clobber destination. Verify the exact preimage/postimage bytes before exporting the result, and expect Mach-O code signatures to become invalid.
 - Before analysis, choose the working directory deliberately and list existing companion files. `disarm` refuses to overwrite them; do not delete or replace one without user authorization.
 - Keep raw command output or extracted artifacts only when the user asks for them. Report every created path.
 
@@ -63,7 +69,7 @@ Use `disarm` as a format-aware binary inspector, ARM64 disassembler, dumper, sea
 
 - Expect format inspection for Mach-O, ELF, and PE, but expect instruction disassembly to be ARM64-focused. Metadata operations can still work on unsupported instruction architectures.
 - Treat register tracking as lightweight emulation, not full control-flow analysis. A reconstructed call is evidence, not proof of every runtime value.
-- Cross-check rare SIMD/SVE/SME, floating-point, system-register, or bitmask instructions when a decode looks suspicious; the tool reports incomplete areas in its help.
+- Read `(Not yet)` as an instruction the build does not decode, never as data. Cross-check against a second disassembler any decode that [references/decoding.md](references/decoding.md) lists as wrong or missing: FP/SIMD, `FMOV` immediates, signed `SMAX`/`SMIN` immediates, `TEXIT`, `CAS`, `MSRR`, MOPS, LSE128 and RCPC3. Cross-check rare SVE/SME and system-register instructions too.
 - Remember that fat binaries, IM4P/kernelcache payloads, and local dyld shared-cache images may be unwrapped or selected before offsets are displayed. State which logical image an address or offset belongs to.
 - Tie companion and matcher findings to the target UUID/build ID. Symbols from another build can be dangerously plausible.
 - Pair matcher files with a compatible `disarm` release. License markers and accepted rule families have changed between builds, and an incompatible file may be rejected before analysis.
