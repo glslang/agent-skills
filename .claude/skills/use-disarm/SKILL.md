@@ -69,7 +69,7 @@ Use `disarm` as a format-aware binary inspector, ARM64 disassembler, dumper, sea
 
 - Expect format inspection for Mach-O, ELF, and PE, but expect instruction disassembly to be ARM64-focused. Metadata operations can still work on unsupported instruction architectures.
 - Treat register tracking as lightweight emulation, not full control-flow analysis. A reconstructed call is evidence, not proof of every runtime value.
-- Read `(Not yet)` as an instruction the build does not decode, never as data. Cross-check against a second disassembler any decode that [references/decoding.md](references/decoding.md) lists as wrong or missing: FP/SIMD, `FMOV` immediates, signed `SMAX`/`SMIN` immediates, `TEXIT`, `CAS`, `MSRR`, MOPS, LSE128 and RCPC3. Cross-check rare SVE/SME and system-register instructions too.
+- Read `(Not yet)` as an instruction the build does not decode, never as data. Cross-check against a second disassembler any decode that [references/decoding.md](references/decoding.md) lists as wrong or missing: FP/SIMD, `FMOV` immediates, signed `SMAX`/`SMIN` immediates, `TEXIT`, the `CAS` family, `MSRR`, MOPS, LSE128 and RCPC3. Cross-check rare SVE/SME and system-register instructions too.
 - Remember that fat binaries, IM4P/kernelcache payloads, and local dyld shared-cache images may be unwrapped or selected before offsets are displayed. State which logical image an address or offset belongs to.
 - Tie companion and matcher findings to the target UUID/build ID. Symbols from another build can be dangerously plausible.
 - Pair matcher files with a compatible `disarm` release. License markers and accepted rule families have changed between builds, and an incompatible file may be rejected before analysis.
