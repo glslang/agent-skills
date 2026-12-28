@@ -30,3 +30,44 @@ jobs:
 
       - name: Byte-compile bundled scripts
         run: python -m compileall -q .claude/skills
+
+  # Dependabot can't approve its own PRs and the "Main Protect" ruleset requires
+  # one approval, so without this job they sit green and blocked. Major bumps are
+  # included: everything dependabot.yml tracks is tooling that `validate` itself
+  # runs on, so a green run has already exercised the new version.
+  #
+  # The ruleset requires no status checks, so `needs` is the only thing making the
+  # merge wait for CI. Any job added to this file as a real gate belongs in it.
+  #
+  # Depends on the repo setting "Allow GitHub Actions to create and approve pull
+  # requests"; without it the approval step fails and nothing merges.
+  dependabot-auto-merge:
+    name: Dependabot auto-merge
+    needs: validate
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # merge the pull request
+      pull-requests: write # approve it
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PR_URL: ${{ github.event.pull_request.html_url }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Approve the pull request
+        run: gh pr review --approve "$PR_URL"
+
+      # --match-head-commit merges only the commit `validate` tested. The retry is
+      # for the weekly run, which opens a PR per ecosystem within seconds: GitHub
+      # can refuse the second merge while the first is still moving main.
+      - name: Merge the pull request
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if gh pr merge --squash --match-head-commit "$HEAD_SHA" "$PR_URL"; then
+              exit 0
+            fi
+            echo "Attempt $attempt failed."
+            sleep 5
+          done
+          exit 1
